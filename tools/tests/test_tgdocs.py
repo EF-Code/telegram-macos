@@ -344,6 +344,51 @@ class TgdocsPageTests(unittest.TestCase):
         self.assertIn("Y" * 10, sections[1]["text"])
 
 
+class TgdocsCacheTests(unittest.TestCase):
+    def test_new_package_readme_invalidates_cached_index(self):
+        import shutil
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            package = root / "packages" / "Example"
+            (package / "Sources" / "Example").mkdir(parents=True)
+            (root / "Telegram-Mac" / "packages-integration" / "hooks").mkdir(parents=True)
+            (root / "AGENTS.md").write_text("# Test repository\n", encoding="utf-8")
+            (package / "Package.swift").write_text(
+                'import PackageDescription\nlet package = Package(name: "Example", targets: [.target(name: "Example")])\n',
+                encoding="utf-8",
+            )
+            tool = root / "tools" / "tgdocs"
+            shutil.copytree(TGDOCS.parent, tool)
+
+            def run(*args):
+                return subprocess.run([sys.executable, "-B", str(tool / "tgdocs"), *args, "--json"],
+                                      cwd=root, capture_output=True, text=True, check=False)
+
+            query = "quartzvesper"
+            first = run("search", query)
+            self.assertEqual(first.returncode, 1)
+            self.assertEqual(json.loads(first.stdout)["hits"], [])
+            readme = package / "README.md"
+            readme.write_text("# Example\n\nQuartzvesper is the package purpose.\n", encoding="utf-8")
+
+            result = run("search", query)
+            self.assertEqual(result.returncode, 0, result.stderr or result.stdout)
+            hits = json.loads(result.stdout)["hits"]
+            self.assertIn("packages/Example/README", [hit["id"] for hit in hits])
+            card = run("module", "Example")
+            self.assertEqual(card.returncode, 0, card.stderr)
+            self.assertIn("Quartzvesper is the package purpose.", card.stdout)
+
+            readme.unlink()
+            result = run("search", query)
+            self.assertEqual(result.returncode, 1)
+            self.assertEqual(json.loads(result.stdout)["hits"], [])
+            card = run("module", "Example")
+            self.assertEqual(card.returncode, 0, card.stderr)
+            self.assertNotIn("Quartzvesper", card.stdout)
+
+
 class TgdocsCommandTests(unittest.TestCase):
     def run_json(self, *args):
         result = subprocess.run([str(TGDOCS)] + list(args) + ["--json"], cwd=str(ROOT / "docs"), stdout=subprocess.PIPE, check=True)
