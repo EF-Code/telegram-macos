@@ -1,0 +1,47 @@
+name: Contributor portable Swift check
+
+on:
+  push:
+    branches: [research/portable-swift-check]
+    paths: ['.github/workflows/contributor-portable-swift-check.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  portable:
+    name: ${{ matrix.package }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [ChatHistoryPosition, Loom]
+    env:
+      SWIFT_IMAGE: swift:6.4.4-noble@sha256:bebbd782deedca01bba833c13bc9c59fdedfe021d6ef297d257e2ea316998a64
+      PACKAGE: ${{ matrix.package }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: TelegramMessenger/telegram-macos
+          ref: 59acba5f6849d578672ea9c8af7f498bc72a85b5
+          persist-credentials: false
+      - name: Pin source
+        run: |
+          set -e
+          git rev-parse HEAD
+          if [ "$PACKAGE" = Loom ]; then
+            git submodule update --init --depth 1 -- packages/Loom
+            git submodule status packages/Loom
+          fi
+      - name: Swift version
+        run: |
+          docker pull --quiet "$SWIFT_IMAGE"
+          docker run --rm --network none "$SWIFT_IMAGE" swift --version
+      - name: Build package
+        run: |
+          docker run --rm --network none --user "$(id -u):$(id -g)" --env HOME=/tmp --volume "$PWD:$PWD" --workdir "$PWD" "$SWIFT_IMAGE" swift build --package-path "packages/$PACKAGE"
+      - name: Test package
+        run: |
+          docker run --rm --network none --user "$(id -u):$(id -g)" --env HOME=/tmp --volume "$PWD:$PWD" --workdir "$PWD" "$SWIFT_IMAGE" swift test --package-path "packages/$PACKAGE"
