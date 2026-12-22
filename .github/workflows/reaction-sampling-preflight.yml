@@ -1,0 +1,60 @@
+name: Reaction sampling portability preflight
+on:
+  push:
+    branches:
+      - research/reaction-sampling-preflight
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Build and test unchanged baseline and portable candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/reaction"
+          mkdir -p "$work/Sources/SceneEffects" "$work/Tests/SceneEffectsTests"
+          cp research/reaction-preflight-Package.swift "$work/Package.swift"
+          cp packages/SceneEffects/Tests/SceneEffectsTests/ReactionBurstSamplingTests.swift "$work/Tests/SceneEffectsTests/"
+          git show HEAD^:packages/SceneEffects/Sources/ReactionBurstPattern.swift > "$work/Sources/SceneEffects/ReactionBurstPattern.swift"
+          image=swift:6.4.4-noble@sha256:bebbd782deedca01bba833c13bc9c59fdedfe021d6ef297d257e2ea316998a64
+          docker pull "$image"
+          docker run --rm --network none -v "$work:/work" -w /work "$image" swift --version
+          if docker run --rm --network none -v "$work:/work" -w /work "$image" swift test > "$RUNNER_TEMP/reaction-baseline.log" 2>&1; then
+            cat "$RUNNER_TEMP/reaction-baseline.log"
+            echo 'Expected the original CoreGraphics import to fail on Linux.'
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/reaction-baseline.log"
+          grep -F "no such module 'CoreGraphics'" "$RUNNER_TEMP/reaction-baseline.log"
+          cp packages/SceneEffects/Sources/ReactionBurstPattern.swift "$work/Sources/SceneEffects/"
+          docker run --rm --network none -v "$work:/work" -w /work "$image" swift test
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Test original and portable candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          swift --version
+          work="$RUNNER_TEMP/reaction"
+          mkdir -p "$work/Sources/SceneEffects" "$work/Tests/SceneEffectsTests"
+          cp research/reaction-preflight-Package.swift "$work/Package.swift"
+          cp packages/SceneEffects/Tests/SceneEffectsTests/ReactionBurstSamplingTests.swift "$work/Tests/SceneEffectsTests/"
+          git show HEAD^:packages/SceneEffects/Sources/ReactionBurstPattern.swift > "$work/Sources/SceneEffects/ReactionBurstPattern.swift"
+          echo 'Original source'
+          swift test --package-path "$work"
+          cp packages/SceneEffects/Sources/ReactionBurstPattern.swift "$work/Sources/SceneEffects/"
+          echo 'Portable candidate'
+          swift test --package-path "$work"
