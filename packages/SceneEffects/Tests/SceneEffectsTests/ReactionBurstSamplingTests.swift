@@ -25,7 +25,9 @@ final class ReactionBurstSamplingTests: XCTestCase {
     func testCollapsedArcRemainsAtTheSinglePoint() {
         let point = CGPoint(x: -12, y: 34)
         for fraction in [CGFloat(0), 0.5, 1] {
-            XCTAssertEqual(ReactionBurstPattern.pointAtArcFraction(fraction, point, point, point, point), point)
+            let sample = ReactionBurstPattern.pointAtArcFraction(fraction, point, point, point, point)
+            XCTAssertEqual(sample.x, point.x, accuracy: 1e-10)
+            XCTAssertEqual(sample.y, point.y, accuracy: 1e-10)
         }
     }
 

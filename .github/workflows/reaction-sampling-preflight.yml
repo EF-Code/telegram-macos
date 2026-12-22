@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          fetch-depth: 2
+          fetch-depth: 3
           persist-credentials: false
       - name: Build and test unchanged baseline and portable candidate
         shell: bash
@@ -22,7 +22,7 @@ jobs:
           mkdir -p "$work/Sources/SceneEffects" "$work/Tests/SceneEffectsTests"
           cp research/reaction-preflight-Package.swift "$work/Package.swift"
           cp packages/SceneEffects/Tests/SceneEffectsTests/ReactionBurstSamplingTests.swift "$work/Tests/SceneEffectsTests/"
-          git show HEAD^:packages/SceneEffects/Sources/ReactionBurstPattern.swift > "$work/Sources/SceneEffects/ReactionBurstPattern.swift"
+          git show 8baede3819e6d922ab5b695eaba09a8b958953cd:packages/SceneEffects/Sources/ReactionBurstPattern.swift > "$work/Sources/SceneEffects/ReactionBurstPattern.swift"
           image=swift:6.4.4-noble@sha256:bebbd782deedca01bba833c13bc9c59fdedfe021d6ef297d257e2ea316998a64
           docker pull "$image"
           docker run --rm --network none -v "$work:/work" -w /work "$image" swift --version
@@ -41,7 +41,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          fetch-depth: 2
+          fetch-depth: 3
           persist-credentials: false
       - name: Test original and portable candidate
         shell: bash
@@ -52,7 +52,7 @@ jobs:
           mkdir -p "$work/Sources/SceneEffects" "$work/Tests/SceneEffectsTests"
           cp research/reaction-preflight-Package.swift "$work/Package.swift"
           cp packages/SceneEffects/Tests/SceneEffectsTests/ReactionBurstSamplingTests.swift "$work/Tests/SceneEffectsTests/"
-          git show HEAD^:packages/SceneEffects/Sources/ReactionBurstPattern.swift > "$work/Sources/SceneEffects/ReactionBurstPattern.swift"
+          git show 8baede3819e6d922ab5b695eaba09a8b958953cd:packages/SceneEffects/Sources/ReactionBurstPattern.swift > "$work/Sources/SceneEffects/ReactionBurstPattern.swift"
           echo 'Original source'
           swift test --package-path "$work"
           cp packages/SceneEffects/Sources/ReactionBurstPattern.swift "$work/Sources/SceneEffects/"
